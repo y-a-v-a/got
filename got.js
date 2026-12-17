@@ -504,50 +504,65 @@ function readStdin() {
 
 // ── Query runner ─────────────────────────────────────────────
 
-// Stateful filter: strips <cite>…</cite> tags from a text stream without
-// buffering the full response. Buffers only when inside a potential tag.
+const MARKUP_BLOCKS = [
+  { open: '<cite', close: '</cite>', keep: () => '' },
+  {
+    open: '<invoke',
+    close: '</invoke>',
+    keep: block => (block.match(/<parameter name="text">([\s\S]*?)<\/parameter>/) || [])[1] || '',
+  },
+];
+
 function makeCiteStripper() {
   let buf = '';
+  let skipNewline = false;
   return {
     push(text) {
       buf += text;
       let out = '';
       while (buf.length) {
+        if (skipNewline) {
+          skipNewline = false;
+          if (buf[0] === '\n') { buf = buf.slice(1); continue; }
+        }
         const lt = buf.indexOf('<');
         if (lt === -1) { out += buf; buf = ''; break; }
         out += buf.slice(0, lt);
         buf = buf.slice(lt);
-        if (buf.startsWith('<cite')) {
-          const end = buf.indexOf('</cite>');
-          if (end === -1) break;           // incomplete tag — keep buffered
-          buf = buf.slice(end + 7);        // skip entire <cite>…</cite>
+        const block = MARKUP_BLOCKS.find(b => buf.startsWith(b.open));
+        if (block) {
+          const end = buf.indexOf(block.close);
+          if (end === -1) break;
+          const kept = block.keep(buf.slice(0, end));
+          out += kept;
+          buf = buf.slice(end + block.close.length);
+          skipNewline = kept !== '';
+        } else if (MARKUP_BLOCKS.some(b => b.open.startsWith(buf))) {
+          break;
         } else {
-          out += '<'; buf = buf.slice(1);  // not a cite tag, pass through
+          out += '<'; buf = buf.slice(1);
         }
       }
       return out;
     },
     flush() {
-      const out = buf.replace(/<cite[^>]*>[\s\S]*?<\/cite>/gi, '').replace(/<[^>]*$/, '');
+      const block = MARKUP_BLOCKS.find(b => buf.startsWith(b.open));
+      const out = block ? block.keep(buf) : '';
       buf = '';
       return out;
     },
   };
 }
 
-// Few-shot examples — shows the model the exact voice + format we want.
-// Stronger than instructions because the model pattern-matches conversation history.
-const FEW_SHOT = [
-  { role: 'user', content: 'got uk elections\n[max 2 lines total]' },
-  { role: 'assistant', content: 'Labour\'s 20 points ahead and still finding ways to make it interesting.\nElection\'s July 4th. Independence Day, if you squint.' },
-  { role: 'user', content: 'got coffee\n[max 2 lines total]' },
-  { role: 'assistant', content: 'Bold choice at this hour.' },
-];
+function stripMarkup(text) {
+  const stripper = makeCiteStripper();
+  return stripper.push(text) + stripper.flush();
+}
 
 // Runs one formatted query through the tool-use loop, streaming text to stdout.
 // history: shared array for REPL context (clean turns only). Pass [] for one-shot.
 async function runQuery(formattedMessage, history, client, model, tools, systemPrompt) {
-  const messages = [...FEW_SHOT, ...history, { role: 'user', content: formattedMessage }];
+  const messages = [...history, { role: 'user', content: formattedMessage }];
 
   let response;
   let iterations = 0;
@@ -618,10 +633,14 @@ async function runQuery(formattedMessage, history, client, model, tools, systemP
     messages.push({ role: 'user', content: results });
   }
 
-  if (didOutput) process.stdout.write('\n');
+  if (didOutput) {
+    process.stdout.write('\n');
+  } else {
+    log('empty_response', { iterations, stop_reason: response && response.stop_reason });
+    console.error('got nothing back. Try again.');
+  }
 
-  // Strip citations from accumulated text before storing in history
-  const cleanText = rawText.replace(/<cite[^>]*>[\s\S]*?<\/cite>/gi, '').trim();
+  const cleanText = stripMarkup(rawText).trim();
 
   history.push({ role: 'user', content: formattedMessage });
   if (cleanText) history.push({ role: 'assistant', content: cleanText });
@@ -682,12 +701,19 @@ async function startRepl(client, tools, systemPrompt) {
 // ── Main ────────────────────────────────────────────────────
 
 async function main() {
-  const rawArgs = process.argv.slice(2).join(' ');
-  const stdinContent = await readStdin();
+  let query = process.argv.slice(2).join(' ');
+  const wantsHelp = ['help', '--help', '-h'].includes(query);
+  const wantsVersion = ['version', '--version', '-v'].includes(query);
 
-  let query = rawArgs;
+  if (wantsVersion) {
+    const { version } = JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf-8'));
+    console.log(`got v${version}`);
+    process.exit(0);
+  }
 
-  if ((!query && !stdinContent) || query === 'help' || query === '--help' || query === '-h') {
+  const stdinContent = wantsHelp ? '' : await readStdin();
+
+  if (wantsHelp || (!query && !stdinContent)) {
     console.log(`got — one-arm-bandit CLI with personality
 
 Usage: got <query>
@@ -722,12 +748,6 @@ Set GOT_LOG=1 to enable logging to ~/.got/got.log
 
 Override models: GOT_MODEL_OPUS, GOT_MODEL_HAIKU
 `);
-    process.exit(0);
-  }
-
-  if (query === 'version' || query === '--version' || query === '-v') {
-    const { version } = JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf-8'));
-    console.log(`got v${version}`);
     process.exit(0);
   }
 
@@ -784,6 +804,7 @@ if (typeof module !== 'undefined' && module.exports) {
     isFunctionalQuery,
     selectModel,
     makeCiteStripper,
+    stripMarkup,
     sanitizeForPrompt,
   };
 }

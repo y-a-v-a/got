@@ -8,6 +8,7 @@ const {
   isFunctionalQuery,
   selectModel,
   makeCiteStripper,
+  stripMarkup,
   sanitizeForPrompt,
 } = require('./got');
 
@@ -353,6 +354,15 @@ describe('selectModel', () => {
 
 // ── makeCiteStripper ────────────────────────────────────────
 
+describe('stripMarkup', () => {
+  it('strips both citation styles from complete text', () => {
+    assert.equal(
+      stripMarkup('<cite>x</cite>Hi <invoke name="cite"><parameter name="text">7°C</parameter></invoke>'),
+      'Hi 7°C'
+    );
+  });
+});
+
 describe('makeCiteStripper', () => {
   it('strips cite tags', () => {
     const s = makeCiteStripper();
@@ -392,6 +402,34 @@ describe('makeCiteStripper', () => {
     const s = makeCiteStripper();
     const out = s.push('');
     assert.equal(out + s.flush(), '');
+  });
+
+  it('keeps the cited text from invoke-style citations', () => {
+    const s = makeCiteStripper();
+    const out = s.push('<invoke name="cite">\n<parameter name="index">8-1</parameter>\n<parameter name="text">About 7°C and partly cloudy</parameter>\n</invoke>\n in Leiderdorp, with a light east wind.');
+    assert.equal(out + s.flush(), 'About 7°C and partly cloudy in Leiderdorp, with a light east wind.');
+  });
+
+  it('handles invoke-style citations split across chunks', () => {
+    const s = makeCiteStripper();
+    const leaked = '<invoke name="cite">\n<parameter name="index">8-1</parameter>\n<parameter name="text">About 7°C and partly cloudy</parameter>\n</invoke>\n in Leiderdorp, with a light east wind.';
+    let out = '';
+    for (const ch of leaked) out += s.push(ch);
+    out += s.flush();
+    assert.equal(out, 'About 7°C and partly cloudy in Leiderdorp, with a light east wind.');
+  });
+
+  it('strips cite tags whose opening is split across chunks', () => {
+    const s = makeCiteStripper();
+    let out = s.push('a <ci');
+    out += s.push('te>x</cite> b');
+    assert.equal(out + s.flush(), 'a  b');
+  });
+
+  it('drops an unclosed cite tag at the end of the stream', () => {
+    const s = makeCiteStripper();
+    const out = s.push('done <cite index="1">half');
+    assert.equal(out + s.flush(), 'done ');
   });
 });
 
