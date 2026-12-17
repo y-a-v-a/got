@@ -19,6 +19,7 @@ const MAX_HISTORY_TURNS = 20; // each turn = user + assistant = 2 entries
 const CACHE_DIR = join(homedir(), '.got');
 const LOCATION_CACHE = join(CACHE_DIR, 'location.json');
 const LOCATION_TTL = 24 * 60 * 60 * 1000;
+const LOCATION_RETRY = 60 * 60 * 1000;
 const PROJECT_CACHE_TTL = 5 * 60 * 1000;
 const LOG_FILE = join(CACHE_DIR, 'got.log');
 const SHOULD_LOG = process.env.GOT_LOG === '1';
@@ -221,13 +222,30 @@ function runCommand(cmd) {
 
 // ── Location ────────────────────────────────────────────────
 
-function readLocationCache() {
+function readLocationFile() {
   if (!existsSync(LOCATION_CACHE)) return null;
   try {
-    const cached = JSON.parse(readFileSync(LOCATION_CACHE, 'utf-8'));
-    if (Date.now() - cached.timestamp < LOCATION_TTL) return cached.data;
-  } catch (e) { log('cache_error', { file: 'location', error: e.message }); }
-  return null;
+    return JSON.parse(readFileSync(LOCATION_CACHE, 'utf-8'));
+  } catch (e) {
+    log('cache_error', { file: 'location', error: e.message });
+    return null;
+  }
+}
+
+function readLocationCache() {
+  const cached = readLocationFile();
+  if (!cached) return null;
+  const ttl = cached.failed ? LOCATION_RETRY : LOCATION_TTL;
+  return Date.now() - cached.timestamp < ttl ? cached.data : null;
+}
+
+function writeLocationCache(entry) {
+  try {
+    mkdirSync(CACHE_DIR, { recursive: true });
+    const tmp = LOCATION_CACHE + '.tmp';
+    writeFileSync(tmp, JSON.stringify(entry));
+    renameSync(tmp, LOCATION_CACHE);
+  } catch (e) { log('cache_write_error', { file: LOCATION_CACHE, error: e.message }); }
 }
 
 async function fetchLocation() {
@@ -243,13 +261,14 @@ async function fetchLocation() {
     );
     clearTimeout(timer);
     const data = await res.json();
-    mkdirSync(CACHE_DIR, { recursive: true });
-    const tmp = LOCATION_CACHE + '.tmp';
-    writeFileSync(tmp, JSON.stringify({ timestamp: Date.now(), data }));
-    renameSync(tmp, LOCATION_CACHE);
+    writeLocationCache({ timestamp: Date.now(), data });
     return data;
   } catch (e) {
-    return { error: e.message }; // includes timeout (AbortError) — graceful fallback
+    const stale = readLocationFile()?.data;
+    const data = stale && stale.city ? stale : { error: e.message };
+    writeLocationCache({ timestamp: Date.now(), failed: true, data });
+    log('location_error', { error: e.message, using_stale: data === stale });
+    return data;
   }
 }
 
