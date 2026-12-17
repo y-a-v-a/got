@@ -39,7 +39,7 @@ Commands are validated through:
 2. **Read-only by default** — Never writes, modifies, or deletes anything
 3. **Radical brevity with flavor** — 2-3 lines maximum, but never bland
 4. **Smart query interpretation** — "got wit" means BE witty, not define wit. "got shakespeare" delivers a quote, doesn't search Wikipedia.
-5. **Context-aware intelligence** — Sonnet for personality queries, Haiku for system/data queries only
+5. **Context-aware intelligence** — Opus for personality queries, Haiku for system/data queries only
 6. **Location-aware** — Caches IP geolocation for 24h to inform web search
 7. **Simple first** — No config files, no databases, no complexity
 
@@ -57,7 +57,7 @@ Commands are validated through:
 - **Personality is the product** — If changes make responses more bland or "assistant-like", you're going the wrong direction
 - **Safety first** — Never weaken command validation. If adding commands, justify why they're read-only
 - **Token efficiency** — Cap command output (4KB text, 1KB stderr), limit web search to 3 uses
-- **Model routing** — Sonnet for all personality queries, Haiku only for functional/system queries. Personality requires the stronger model.
+- **Model routing** — Opus (`claude-opus-5-5`, effort `low`) for all personality queries, Haiku only for functional/system queries. Personality requires the stronger model.
 - **Prompt editing** — Changes to personality/capabilities go in prompts/, not hardcoded strings. Use concrete examples in prompts ("got soul" → "Blame it on the boogie") to teach voice.
 - **Output must be plain text** — Strip any markup (`<cite>`, etc.) from final output
 - **Cache strategy** — Location cache is 24h TTL. Don't add more caches without reason

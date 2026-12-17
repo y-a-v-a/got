@@ -11,7 +11,7 @@ const { createHash } = require('crypto');
 
 // ── Config ──────────────────────────────────────────────────
 
-const MODEL_SONNET = process.env.GOT_MODEL_SONNET || 'claude-sonnet-4-5-20250929';
+const MODEL_OPUS   = process.env.GOT_MODEL_OPUS   || 'claude-opus-5-5';
 const MODEL_HAIKU  = process.env.GOT_MODEL_HAIKU  || 'claude-haiku-4-5-20251001';
 const MAX_TOKENS = 256;
 const CMD_TIMEOUT = 5000;
@@ -319,14 +319,14 @@ function isFunctionalQuery(query) {
 
 function selectModel(query) {
   // Haiku for system/functional queries only — data, no personality needed.
-  // Everything else uses Sonnet — personality requires the stronger model.
+  // Everything else uses Opus — personality requires the stronger model.
   if (isFunctionalQuery(query)) {
     log('model_selection', { model: 'haiku', query: query.slice(0, 50) });
     return MODEL_HAIKU;
   }
   
-  log('model_selection', { model: 'sonnet', query: query.slice(0, 50) });
-  return MODEL_SONNET;
+  log('model_selection', { model: 'opus', query: query.slice(0, 50) });
+  return MODEL_OPUS;
 }
 
 // ── Build web search tool config ────────────────────────────
@@ -549,13 +549,15 @@ async function runQuery(formattedMessage, history, client, model, tools, systemP
     const stripper = makeCiteStripper();
     let iterText = '';
 
-    const stream = client.messages.stream({
-      model,
-      max_tokens: MAX_TOKENS,
-      system: systemPrompt,
-      tools,
-      messages,
-    });
+    const params = { model, max_tokens: MAX_TOKENS, system: systemPrompt, tools, messages };
+    const stream = model === MODEL_HAIKU
+      ? client.messages.stream(params)
+      : client.beta.messages.stream({
+          ...params,
+          output_config: { effort: 'low' },
+          betas: ['server-side-fallback-2026-07-01'],
+          fallbacks: 'default',
+        });
 
     stream.on('text', text => {
       const safe = stripper.push(text);
@@ -640,8 +642,8 @@ async function startRepl(client, tools, systemPrompt) {
       : `got ${input}\n[max 2 lines total]`;
 
     try {
-      // REPL always uses Sonnet — conversational context benefits from the stronger model
-      await runQuery(query, history, client, MODEL_SONNET, tools, systemPrompt);
+      // REPL always uses Opus — conversational context benefits from the stronger model
+      await runQuery(query, history, client, MODEL_OPUS, tools, systemPrompt);
       process.stdout.write('\n'); // blank line between response and next prompt
     } catch (e) {
       process.stdout.write('\n');
@@ -699,7 +701,7 @@ REPL MODE (persistent session with memory):
 Set ANTHROPIC_API_KEY in your environment.
 Set GOT_LOG=1 to enable logging to ~/.got/got.log
 
-Override models: GOT_MODEL_SONNET, GOT_MODEL_HAIKU
+Override models: GOT_MODEL_OPUS, GOT_MODEL_HAIKU
 `);
     process.exit(0);
   }
@@ -739,7 +741,7 @@ Override models: GOT_MODEL_SONNET, GOT_MODEL_HAIKU
     return;
   }
 
-  const model = stdinContent ? MODEL_SONNET : selectModel(query);
+  const model = stdinContent ? MODEL_OPUS : selectModel(query);
 
   // Build the final query, injecting piped content when present
   if (stdinContent) {

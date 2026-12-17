@@ -342,12 +342,12 @@ describe('selectModel', () => {
     assert.match(selectModel('branches'), /haiku/i);
   });
 
-  it('returns sonnet for everything else (personality needs the stronger model)', () => {
-    assert.match(selectModel('shakespeare'), /sonnet/i);
-    assert.match(selectModel('weather'), /sonnet/i);
-    assert.match(selectModel('hi'), /sonnet/i);
-    assert.match(selectModel('trump'), /sonnet/i);
-    assert.match(selectModel('explain quantum physics'), /sonnet/i);
+  it('returns opus for everything else (personality needs the stronger model)', () => {
+    assert.match(selectModel('shakespeare'), /opus/i);
+    assert.match(selectModel('weather'), /opus/i);
+    assert.match(selectModel('hi'), /opus/i);
+    assert.match(selectModel('trump'), /opus/i);
+    assert.match(selectModel('explain quantum physics'), /opus/i);
   });
 });
 

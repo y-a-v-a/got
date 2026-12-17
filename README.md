@@ -80,7 +80,7 @@ Response is always 2-3 lines max.
 |---|---|
 | `ANTHROPIC_API_KEY` | Required |
 | `GOT_LOG=1` | Enable logging to `~/.got/got.log` |
-| `GOT_MODEL_SONNET` | Override the Sonnet model ID |
+| `GOT_MODEL_OPUS` | Override the Opus model ID (default `claude-opus-5-5`) |
 | `GOT_MODEL_HAIKU` | Override the Haiku model ID |
 
 ## Safety
@@ -154,9 +154,9 @@ After `web_search` returns results, the last thing the model sees before generat
 
 A `<reminder>` tag at the very end of the system prompt: *"2-3 lines max. Dry, brief, opinionated. Not an assistant. Not a summarizer."* This exploits recency bias within the system prompt itself — the last system instruction is freshest when the model starts processing the conversation.
 
-#### 8. Sonnet for personality, Haiku for data
+#### 8. Opus for personality, Haiku for data
 
-Smaller models (Haiku) are worse at maintaining persona. They follow instructions more literally but have less capacity for genuine wit. We route all personality queries to Sonnet and only use Haiku for system/functional queries (`got memory`, `got disk`) where personality doesn't matter.
+Smaller models (Haiku) are worse at maintaining persona. They follow instructions more literally but have less capacity for genuine wit. We route all personality queries to Opus and only use Haiku for system/functional queries (`got memory`, `got disk`) where personality doesn't matter.
 
 #### 9. Lower MAX_TOKENS as a hard backstop
 
