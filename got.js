@@ -701,12 +701,19 @@ async function startRepl(client, tools, systemPrompt) {
 // ── Main ────────────────────────────────────────────────────
 
 async function main() {
-  const rawArgs = process.argv.slice(2).join(' ');
-  const stdinContent = await readStdin();
+  let query = process.argv.slice(2).join(' ');
+  const wantsHelp = ['help', '--help', '-h'].includes(query);
+  const wantsVersion = ['version', '--version', '-v'].includes(query);
 
-  let query = rawArgs;
+  if (wantsVersion) {
+    const { version } = JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf-8'));
+    console.log(`got v${version}`);
+    process.exit(0);
+  }
 
-  if ((!query && !stdinContent) || query === 'help' || query === '--help' || query === '-h') {
+  const stdinContent = wantsHelp ? '' : await readStdin();
+
+  if (wantsHelp || (!query && !stdinContent)) {
     console.log(`got — one-arm-bandit CLI with personality
 
 Usage: got <query>
@@ -741,12 +748,6 @@ Set GOT_LOG=1 to enable logging to ~/.got/got.log
 
 Override models: GOT_MODEL_OPUS, GOT_MODEL_HAIKU
 `);
-    process.exit(0);
-  }
-
-  if (query === 'version' || query === '--version' || query === '-v') {
-    const { version } = JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf-8'));
-    console.log(`got v${version}`);
     process.exit(0);
   }
 
