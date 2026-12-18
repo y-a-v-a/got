@@ -42,7 +42,7 @@ got version          # print version
 
 ## Mac app
 
-A one-window chat front end for the CLI. Every message runs `got <message>` on its own, so earlier messages are only there to scroll back to: they are never sent along. Settings (⌘,) has an "Always on top" switch.
+A one-window chat front end for the CLI. Every message runs `got <message>` on its own, so earlier messages are only there to scroll back to: they are never sent along. Settings (⌘,) has an "Always on top" switch, the window's background color, and a font, weight and color for your messages and for got's replies, each set separately. "Reset appearance" puts the look back to white on black.
 
 ```bash
 mac/build.sh                          # builds mac/build/got.app (needs Xcode, macOS 15+)
