@@ -40,6 +40,17 @@ Requires `ANTHROPIC_API_KEY` in your environment.
 got version          # print version
 ```
 
+## Mac app
+
+A one-window chat front end for the CLI. Every message runs `got <message>` on its own, so earlier messages are only there to scroll back to: they are never sent along. Settings (⌘,) has an "Always on top" switch, the window's background color, and a font, weight and color for your messages and for got's replies, each set separately. "Reset appearance" puts the look back to white on black.
+
+```bash
+mac/build.sh                          # builds mac/build/got.app (needs Xcode, macOS 15+)
+cp -R mac/build/got.app /Applications
+```
+
+The app runs `got` through an interactive `zsh`, so it finds `got`, `node` and `ANTHROPIC_API_KEY` the same way your terminal does. Run `npm link` first.
+
 ## How it works
 
 `got` is your witty colleague with tools. It reads your query, decides what you
@@ -138,9 +149,9 @@ The original system prompt was ~2500 tokens across two files with significant du
 
 Instead of "be witty" (what), we wrote: *"When you hear a piece of news, your first instinct is never 'let me relay this accurately.' It's 'huh' — followed by the one observation that makes it human. A 90,000 sq ft ballroom isn't a fact to report, it's an absurd thing a person did."* This reframes the model's self-concept from information-deliverer to observer-who-remarks. The shift from prescribing behavior to describing an inner monologue was a turning point.
 
-#### 4. Few-shot examples in conversation history
+#### 4. Few-shot examples: system prompt, not conversation history
 
-Every conversation is prepended with 2 synthetic user/assistant exchanges that demonstrate the exact voice and format. This is stronger than any system prompt instruction because the model pattern-matches against conversation history — it's not interpreting a rule, it's continuing an established pattern. The examples show both a news-query response (fact + remark) and a one-liner, giving the model two templates to match against.
+Every conversation used to be prepended with 2 synthetic user/assistant exchanges that demonstrated the voice and format. The model pattern-matched against them well, but newer models (Opus 5.5) treat those turns as things they actually said: after a web search they would "correct" the dated example ("my UK election take was from 2024") or riff on it ("Second cup already" for `got coffee`). Every query is meant to stand alone, so the fake history was removed. The voice examples now live only in SOUL.md, where they read as examples rather than as memory.
 
 #### 5. Constraint in the user message (compliance weight)
 
@@ -175,11 +186,10 @@ System prompt (beginning)  →  personality identity     [primacy]
 System prompt (end)        →  <reminder> tag           [recency within system]
 User message (suffix)      →  [max 2 lines total]      [compliance weight]
 Post-tool result           →  "ignore most of it"     [recency before generation]
-Few-shot history           →  2 example exchanges      [pattern matching]
 MAX_TOKENS = 256           →  hard physical limit       [backstop]
 ```
 
-No single layer is sufficient. The model will find a way past any individual constraint. The stack works because different layers catch different failure modes: the system prompt sets identity, the user message enforces length, the post-tool nudge fights data gravity, the few-shot examples anchor the pattern, and the token limit catches everything else.
+No single layer is sufficient. The model will find a way past any individual constraint. The stack works because different layers catch different failure modes: the system prompt sets identity, the user message enforces length, the post-tool nudge fights data gravity, the voice examples anchor the pattern, and the token limit catches everything else.
 
 ### Key insight
 
